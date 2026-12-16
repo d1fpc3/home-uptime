@@ -1,8 +1,8 @@
 seenrank-app up 1795740637
 orc-app up 1795740637
 sift up 1795712679
-seenrank.com up 1797036788
-orcstandard.com up 1797036788
-d1fpc3.com up 1797036788
+seenrank.com down 1797429341 8
+orcstandard.com down 1797429341 9
+d1fpc3.com down 1797429341 10
 unwrap up 1795719724
-mechanicalandgasllc.com up 1797036788
+mechanicalandgasllc.com down 1797429341 11
