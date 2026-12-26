@@ -3,6 +3,12 @@
 # when it is back. Runs on GitHub's servers, so it keeps working when the PC is off. State lives in
 # state.txt, one line per target (committed only on changes). The status page in docs/ reads the
 # issues, and finds each one's target by the "target: <key>" line in its body.
+#
+# One failed look is not an outage. GitHub runs the schedule hours apart, not every 5 minutes, and now and
+# then the web host turns away the one machine a check runs on: until 2026-12-26 that alone put "seenrank.com
+# unreachable for 4 hours 53 min" on the public page while visitors were using the site. So a target has to
+# fail on CONFIRM machines in a row (suspects.txt counts), and while anything is failing the workflow starts
+# itself again within minutes (again=true below), which also makes the length of a real outage real.
 set -uo pipefail
 
 # key|name|url
@@ -16,6 +22,7 @@ TARGETS=(
   "unwrap|Unwrap|https://unwrap.d1fpc3.com/"
   "mechanicalandgasllc.com|mechanicalandgasllc.com|https://mechanicalandgasllc.com/"
 )
+CONFIRM=3
 UA="Mozilla/5.0 (compatible; d1-status/1.0; +https://d1fpc3.github.io/home-uptime/)"
 
 probe() {
@@ -41,8 +48,10 @@ wait
 
 now=$(date -u +%s)
 stamp() { date -u -d @"$1" '+%Y-%m-%d %H:%M UTC'; }
-touch state.txt
+touch state.txt suspects.txt
 new_state=""
+new_suspects=""
+again=false
 
 for t in "${TARGETS[@]}"; do
   IFS='|' read -r key name url <<<"$t"
@@ -53,20 +62,31 @@ for t in "${TARGETS[@]}"; do
 
   if [[ "$result" == down ]]; then
     echo "DOWN: $name ($code)"
+    again=true
     if [[ "$prev_state" != down ]]; then
+      # Not on record as down yet: is this the third machine in a row that got no answer?
+      read -r _ seen first <<<"$(grep -m1 "^$key " suspects.txt || echo "$key 0 $now")"
+      (( now - first > 5400 )) && { seen=0; first=$now; } # an old half-finished count is not the same event
+      seen=$((seen + 1))
+      if (( seen < CONFIRM )) && [[ "$code" != test ]]; then
+        echo "  look $seen of $CONFIRM, not calling it yet"
+        new_suspects+="$key $seen $first"$'\n'
+        new_state+="$prev"$'\n'
+        continue
+      fi
       if [[ "$code" == test ]]; then
         why="simulated test alert"
       else
         why="no answer from $url (HTTP $code)"
       fi
-      body="$name has been unreachable since $(stamp "$now"): $why.
+      body="$name has been unreachable since $(stamp "$first"): $why.
 
 This issue closes itself when it answers again.
 
 target: $key"
       url_out=$(gh issue create --title "$name unreachable" --body "$body" --label outage 2>/dev/null \
         || gh issue create --title "$name unreachable" --body "$body")
-      new_state+="$key down $now ${url_out##*/}"$'\n'
+      new_state+="$key down $first ${url_out##*/}"$'\n'
     else
       new_state+="$prev"$'\n'
     fi
@@ -74,7 +94,7 @@ target: $key"
     echo "UP: $name ($code)"
     if [[ "$prev_state" == down ]]; then
       mins=$(( (now - prev_since) / 60 ))
-      gh issue close "$prev_issue" --comment "Back up at $(date -u -d @"$now" '+%H:%M UTC'). Down about $mins minutes (measured by 5-minute checks)." || true
+      gh issue close "$prev_issue" --comment "Back up at $(date -u -d @"$now" '+%H:%M UTC'). Down about $mins minutes (checked every few minutes while it was down)." || true
       new_state+="$key up $now"$'\n'
     elif (( now - prev_since > 25*86400 )); then
       # Monthly heartbeat commit: GitHub pauses scheduled workflows in repos with no activity for 60 days.
@@ -86,4 +106,6 @@ target: $key"
 done
 
 printf '%s' "$new_state" > state.txt
+printf '%s' "$new_suspects" > suspects.txt
+[[ -n "${GITHUB_OUTPUT:-}" ]] && echo "again=$again" >> "$GITHUB_OUTPUT"
 rm -rf "$tmp"

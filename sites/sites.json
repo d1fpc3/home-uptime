@@ -13,15 +13,15 @@
       "contactHref": "mailto:support@seenrank.com",
       "contactLabel": "support@seenrank.com",
       "theme": {
-        "bg": "#faf7f1",
-        "ink": "#1a1714",
-        "ink2": "#5f574e",
-        "ink3": "#776e63",
-        "rule": "rgba(26, 23, 20, 0.1)",
-        "tick": "rgba(26, 23, 20, 0.12)",
-        "accent": "#d61f69",
-        "part": "rgba(214, 31, 105, 0.45)",
-        "down": "#d61f69"
+        "bg": "#ffffff",
+        "ink": "#100e15",
+        "ink2": "#5d5966",
+        "ink3": "#6e6a77",
+        "rule": "rgba(18, 14, 30, 0.12)",
+        "tick": "rgba(18, 14, 30, 0.12)",
+        "accent": "#100e15",
+        "part": "rgba(192, 38, 28, 0.45)",
+        "down": "#c0261c"
       },
       "config": {
         "everything": "SeenRank",
