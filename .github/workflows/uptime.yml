@@ -11,14 +11,16 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write # to start itself again while something is failing
 concurrency: uptime
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Check the home backends
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
           SIMULATE_DOWN: ${{ inputs.simulate_down }}
@@ -27,5 +29,13 @@ jobs:
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add state.txt
+          git add state.txt suspects.txt
           git diff --cached --quiet || { git commit -m "uptime: $(grep -c ' down ' state.txt) down"; git pull --rebase -q; git push; }
+      - name: Look again soon, from another machine
+        if: steps.check.outputs.again == 'true' && inputs.simulate_down != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A minute while we are still making sure, a few minutes once it is known to be down.
+          if [ -s suspects.txt ]; then sleep 60; else sleep 240; fi
+          gh workflow run uptime.yml
